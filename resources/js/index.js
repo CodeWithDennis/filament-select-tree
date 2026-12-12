@@ -76,6 +76,22 @@ export default function selectTree({
             this.tree.srcElement.addEventListener('input', (e) => {
                 this.state = e.detail;
             });
+
+            if (!clearable) {
+                // treeselectjs clears the selection on Backspace (when the
+                // search box is empty) even when clearable is false, which
+                // only hides the clear button. Intercept the key in the
+                // capture phase so a non-clearable field cannot be emptied
+                // from the keyboard. Backspace while searching still works.
+                this.$refs.tree.addEventListener('keydown', (e) => {
+                    const searchInput = this.$refs.tree.querySelector('input');
+
+                    if (e.key === 'Backspace' && !searchInput?.value) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                }, true);
+            }
         }
     }
 }
