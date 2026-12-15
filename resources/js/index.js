@@ -46,6 +46,11 @@ export default function selectTree({
 
 
         init() {
+            // treeselectjs removes a tag's value on any mousedown on the tag,
+            // so a single value that may not be cleared is shown as plain
+            // text instead of a removable tag.
+            const showValueAsTags = showTags && (clearable || !isSingleSelect);
+
             this.tree = new Treeselect({
                 id: `tree-${name}-id`,
                 ariaLabel: `tree-${name}-label`,
@@ -58,7 +63,7 @@ export default function selectTree({
                 disabledBranchNode,
                 disabled,
                 isSingleSelect,
-                showTags,
+                showTags: showValueAsTags,
                 tagsCountText,
                 clearable,
                 isIndependentNodes,
@@ -77,7 +82,7 @@ export default function selectTree({
                 this.state = e.detail;
             });
 
-            if (!clearable && (isSingleSelect || !showTags)) {
+            if (!clearable && (isSingleSelect || !showValueAsTags)) {
                 // treeselectjs clears the selection on Backspace (when the
                 // search box is empty) even when clearable is false, which
                 // only hides the clear button. Intercept the key in the
@@ -86,9 +91,11 @@ export default function selectTree({
                 // Multi-select with visible tags is left alone: there
                 // Backspace removes only the last tag, just like its × does.
                 this.$refs.tree.addEventListener('keydown', (e) => {
-                    const searchInput = this.$refs.tree.querySelector('input');
-
-                    if (e.key === 'Backspace' && !searchInput?.value) {
+                    if (
+                        e.key === 'Backspace'
+                        && e.target.matches('.treeselect-input__edit')
+                        && !e.target.value
+                    ) {
                         e.preventDefault();
                         e.stopPropagation();
                     }
