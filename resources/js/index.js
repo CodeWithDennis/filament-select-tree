@@ -77,12 +77,14 @@ export default function selectTree({
                 this.state = e.detail;
             });
 
-            if (!clearable) {
+            if (!clearable && (isSingleSelect || !showTags)) {
                 // treeselectjs clears the selection on Backspace (when the
                 // search box is empty) even when clearable is false, which
                 // only hides the clear button. Intercept the key in the
                 // capture phase so a non-clearable field cannot be emptied
                 // from the keyboard. Backspace while searching still works.
+                // Multi-select with visible tags is left alone: there
+                // Backspace removes only the last tag, just like its × does.
                 this.$refs.tree.addEventListener('keydown', (e) => {
                     const searchInput = this.$refs.tree.querySelector('input');
 
