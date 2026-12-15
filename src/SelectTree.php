@@ -557,8 +557,8 @@ class SelectTree extends Field implements HasAffixActions
     public function getTree(): Collection
     {
         return Collection::wrap($this->evaluate($this->getTreeUsing) ?? $this->buildTree())
-            ->when(filled($this->prepend), fn(Collection $tree) => $tree->unshift(...$this->generatePrependedItems()))
-            ->when(filled($this->append), fn(Collection $tree) => $tree->push(...$this->generateAppendedItems()));
+            ->when(filled($this->prepend), fn (Collection $tree) => $tree->unshift(...$this->wrapExtraItems($this->getPrependedItems())))
+            ->when(filled($this->append), fn (Collection $tree) => $tree->push(...$this->wrapExtraItems($this->getAppendedItems())));
     }
 
     public function getResults(): Collection|LazyCollection|array|null
@@ -610,60 +610,61 @@ class SelectTree extends Field implements HasAffixActions
         );
     }
 
-    protected function generatePrependedItems(): \Generator
-    {
-        $prependedItems = $this->evaluate($this->prepend);
-
-        if (is_array($prependedItems)) {
-            if (isset($prependedItems['name'], $prependedItems['value'])) {
-                $prependedItems['value'] = (string) $prependedItems['value'];
-                yield $prependedItems;
-            } elseif (is_array($prependedItems[0])) {
-                foreach ($prependedItems as $prependedItem) {
-                    if (isset($prependedItem['name'], $prependedItem['value'])) {
-                        $prependedItem['value'] = (string) $prependedItem['value'];
-                        yield $prependedItem;
-                    }
-                }
-            }
-        } elseif (is_null($prependedItems)) {
-            // Avoid throwing an exception in case $prepend is explicitly set to null, or a Closure evaluates to null.
-        } else {
-            throw new InvalidArgumentException('The provided prepend value must be an array or an array of arrays with "name" and "value" keys.');
-        }
-    }
-
+    /**
+     * The prepended item, or list of items, with each value cast to a string.
+     */
     public function getPrependedItems(): ?array
     {
-        return iterator_to_array($this->generatePrependedItems());
+        return $this->normalizeExtraItems($this->evaluate($this->prepend), 'prepend');
     }
 
-    protected function generateAppendedItems(): \Generator
-    {
-        $appendedItems = $this->evaluate($this->append);
-
-        if (is_array($appendedItems)) {
-            if (isset($appendedItems['name'], $appendedItems['value'])) {
-                $appendedItems['value'] = (string) $appendedItems['value'];
-                yield $appendedItems;
-            } elseif (is_array($appendedItems[0])) {
-                foreach ($appendedItems as $appendedItem) {
-                    if (isset($appendedItem['name'], $appendedItem['value'])) {
-                        $appendedItem['value'] = (string) $appendedItem['value'];
-                        yield $appendedItem;
-                    }
-                }
-            }
-        } elseif (is_null($appendedItems)) {
-            // Avoid throwing an exception in case $append is explicitly set to null, or a Closure evaluates to null.
-        } else {
-            throw new InvalidArgumentException('The provided append value must be an array or an array of arrays with "name" and "value" keys.');
-        }
-    }
-
+    /**
+     * The appended item, or list of items, with each value cast to a string.
+     */
     public function getAppendedItems(): ?array
     {
-        return iterator_to_array($this->generateAppendedItems());
+        return $this->normalizeExtraItems($this->evaluate($this->append), 'append');
+    }
+
+    /**
+     * Validate a single item or a list of items given to prepend() or append().
+     * The shape is kept: a single item stays a single item, a list stays a list.
+     */
+    private function normalizeExtraItems(mixed $items, string $method): ?array
+    {
+        // Allow $prepend / $append to be explicitly null, or a Closure that resolves to null or [].
+        if ($items === null || $items === []) {
+            return null;
+        }
+
+        if (is_array($items) && array_is_list($items)) {
+            return array_map(fn (mixed $item): array => $this->normalizeExtraItem($item, $method), $items);
+        }
+
+        return $this->normalizeExtraItem($items, $method);
+    }
+
+    private function normalizeExtraItem(mixed $item, string $method): array
+    {
+        if (! is_array($item) || ! isset($item['name'], $item['value'])) {
+            throw new InvalidArgumentException("The provided {$method} value must be an array with \"name\" and \"value\" keys.");
+        }
+
+        $item['value'] = (string) $item['value'];
+
+        return $item;
+    }
+
+    /**
+     * @return array<int, array> the items as a list, ready to be added to the tree
+     */
+    private function wrapExtraItems(?array $items): array
+    {
+        if ($items === null) {
+            return [];
+        }
+
+        return array_is_list($items) ? $items : [$items];
     }
 
     public function getShowTags(): bool

@@ -286,6 +286,19 @@ If you need to append an item to the tree menu, use the `append` method. This me
     ])
 ```
 
+Both `prepend` and `append` also accept a list of items, or a closure that returns one. The items are added in the order you give them.
+
+```php
+->schema([
+    SelectTree::make('category')
+        ->relationship('categories', 'name', 'parent_id')
+        ->prepend([
+            ['name' => 'Uncategorized Records', 'value' => -1],
+            ['name' => 'Unassigned Records', 'value' => -2],
+        ])
+    ])
+```
+
 If you need full control over the tree structure, you can use `getTreeUsing` to provide a custom tree array, or a closure that resolves to an array.
 
 Using an array:
